@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 
 export default function Connexion() {
@@ -10,9 +10,10 @@ export default function Connexion() {
 
   const navigate = useNavigate();
   const location = useLocation();
-  const destination = location.state?.from || '/bar';
+  const destination = location.state?.from || '/';
 
-  async function connecter() {
+  async function connecter(e) {
+    e?.preventDefault();
     setEnvoi(true);
     setErreur(null);
     const { error } = await supabase.auth.signInWithPassword({
@@ -20,7 +21,11 @@ export default function Connexion() {
       password: motDePasse,
     });
     if (error) {
-      setErreur('Identifiants refusés.');
+      setErreur(
+        /confirm/i.test(error.message)
+          ? "Adresse e-mail pas encore confirmée : ouvre le message reçu à l'inscription."
+          : 'E-mail ou mot de passe incorrect.'
+      );
       setEnvoi(false);
       return;
     }
@@ -29,15 +34,15 @@ export default function Connexion() {
 
   return (
     <div className="ecran centre">
-      <div className="confirmation">
-        <img className="logo-buco" src="/logo-bucolique.png" alt="Bucolique Ferrières Musique" />
-        <h1>Poste bar</h1>
-        <p className="table-rappel">Connexion réservée à l'équipe</p>
+      <form className="confirmation" onSubmit={connecter}>
+        <h1>Connexion</h1>
+        <p className="table-rappel">Espace réservé à l'équipe</p>
 
         <input
           className="champ"
           type="email"
           inputMode="email"
+          autoComplete="email"
           autoCapitalize="off"
           autoCorrect="off"
           placeholder="Adresse e-mail"
@@ -47,22 +52,23 @@ export default function Connexion() {
         <input
           className="champ"
           type="password"
+          autoComplete="current-password"
           placeholder="Mot de passe"
           value={motDePasse}
           onChange={(e) => setMotDePasse(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && connecter()}
         />
 
         {erreur && <p className="erreur">{erreur}</p>}
 
-        <button
-          className="btn"
-          onClick={connecter}
-          disabled={envoi || !email || !motDePasse}
-        >
+        <button className="btn" type="submit" disabled={envoi || !email || !motDePasse}>
           {envoi ? 'Connexion…' : 'Se connecter'}
         </button>
-      </div>
+
+        <p className="liens-compte">
+          <Link className="lien-discret" to="/mot-de-passe-oublie">Mot de passe oublié ?</Link>
+          <Link className="lien-discret" to="/inscription">Créer un compte</Link>
+        </p>
+      </form>
     </div>
   );
 }

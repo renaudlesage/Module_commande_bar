@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { supabase, enEuros, CASE_EN_EUROS } from '../lib/supabase';
+import { supabase, enEuros, valeurCase } from '../lib/supabase';
+import { useEvenement } from '../lib/evenement';
 
-const CASES_PAR_CARTE = 10; // carte de 10 € à cases de 1,00 €
 
 function aujourdhui() {
   const d = new Date();
@@ -19,6 +19,10 @@ function bornes(jour) {
 }
 
 export default function Recap() {
+  const { evenement } = useEvenement();
+  const evtId = evenement.id;
+  const CASES_PAR_CARTE = evenement.cases_par_carte;
+  const montantCarte = (CASES_PAR_CARTE * valeurCase()).toFixed(2).replace(/\.00$/, '');
   const [jour, setJour] = useState(aujourdhui());
   const [commandes, setCommandes] = useState([]);
   const [chargement, setChargement] = useState(true);
@@ -32,6 +36,7 @@ export default function Recap() {
     const { data, error } = await supabase
       .from('bar_commandes')
       .select('id, statut, cases_dues, serveur, motif_annulation, created_at, servie_at, bar_tables(numero, zone), bar_lignes(libelle, quantite, prix_cases)')
+      .eq('evenement_id', evtId)
       .gte('created_at', debut)
       .lt('created_at', fin)
       .order('created_at');
@@ -39,7 +44,7 @@ export default function Recap() {
     if (error) setErreur(error.message);
     else setCommandes(data || []);
     setChargement(false);
-  }, [jour]);
+  }, [jour, evtId]);
 
   useEffect(() => { charger(); }, [charger]);
 
@@ -104,8 +109,8 @@ export default function Recap() {
     l.push([]);
     l.push(['Commandes servies', servies.length]);
     l.push(['Cases consommées', casesConsommees]);
-    l.push(['Équivalent euros', (casesConsommees * CASE_EN_EUROS).toFixed(2)]);
-    l.push(['Équivalent cartes de 10 €', (casesConsommees / CASES_PAR_CARTE).toFixed(1)]);
+    l.push(['Équivalent euros', (casesConsommees * valeurCase()).toFixed(2)]);
+    l.push([`Équivalent cartes de ${montantCarte} €`, (casesConsommees / CASES_PAR_CARTE).toFixed(1)]);
     l.push(['Commandes annulées', annulees.length]);
     l.push(['Commandes non terminées', enCours.length]);
     l.push([]);
@@ -134,7 +139,7 @@ export default function Recap() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `recap-bar-${jour}.csv`;
+    a.download = `recap-${evenement.nom.replace(/[^\w-]+/g, '-').toLowerCase()}-${jour}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -188,7 +193,7 @@ export default function Recap() {
             </div>
             <div className="chiffre">
               <span className="valeur">{(casesConsommees / CASES_PAR_CARTE).toFixed(1)}</span>
-              <span className="etiquette">cartes de 10 € équivalentes</span>
+              <span className="etiquette">cartes de {montantCarte} € équivalentes</span>
             </div>
             <div className="chiffre">
               <span className="valeur">{annulees.length}</span>

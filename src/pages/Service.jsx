@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase, enEuros, libelleCases } from '../lib/supabase';
+import { useEvenement } from '../lib/evenement';
 
 // Le prénom du serveur est conservé sur l'appareil : sur une soirée, il est
 // saisi une fois et plus jamais. Le bouton « Changer de serveur » reste le
@@ -63,6 +64,8 @@ function bip(ctx) {
 }
 
 export default function Service() {
+  const { evenement } = useEvenement();
+  const evtId = evenement.id;
   const [serveur, setServeurEtat] = useState(lireServeur);
   const [nomSaisi, setNomSaisi] = useState('');
 
@@ -112,6 +115,7 @@ export default function Service() {
     const { data, error } = await supabase
       .from('bar_commandes')
       .select('id, cases_dues, commentaire, created_at, pris_par, bar_tables(numero, zone), bar_lignes(libelle, quantite)')
+      .eq('evenement_id', evtId)
       .eq('statut', 'prete')
       .order('created_at', { ascending: true });
 
@@ -135,19 +139,23 @@ export default function Service() {
       }
     }
     vues.current = ids;
-  }, []);
+  }, [evtId]);
 
   useEffect(() => { if (serveur) charger(); }, [serveur, charger]);
 
   useEffect(() => {
     if (!serveur) return;
     const canal = supabase
-      .channel('service-commandes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bar_commandes' }, charger)
+      .channel('service-commandes-' + evtId)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'bar_commandes', filter: 'evenement_id=eq.' + evtId },
+        charger
+      )
       .subscribe();
     const t = setInterval(charger, 20000);
     return () => { supabase.removeChannel(canal); clearInterval(t); };
-  }, [serveur, charger]);
+  }, [serveur, charger, evtId]);
 
   // Prise atomique : la condition « pris_par is null » est évaluée par
   // Postgres, donc deux serveurs qui appuient en même temps ne peuvent

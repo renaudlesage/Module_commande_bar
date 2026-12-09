@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { erreurConfig } from './lib/supabase';
+import { restaurerTheme } from './lib/evenement';
 import './styles.css';
 
 function EcranConfig({ message }) {
@@ -23,6 +24,8 @@ function EcranConfig({ message }) {
     </div>
   );
 }
+
+restaurerTheme();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

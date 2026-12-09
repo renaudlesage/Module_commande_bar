@@ -32,12 +32,27 @@ export const supabase = createClient(
   erreurConfig ? 'cle-absente' : key
 );
 
-// 1 case = 1,00 € ; une carte de 10 € vaut 10 cases.
-export const CASE_EN_EUROS = 1;
+// Valeur d'une case en euros : propre à chaque événement. Renseignée par
+// l'événement actif (équipe) ou par la carte chargée (client), avant tout
+// affichage de prix.
+let valeurDeLaCase = 1;
+
+export function definirValeurCase(v) {
+  const n = Number(v);
+  if (isFinite(n) && n > 0) valeurDeLaCase = n;
+}
+
+export function valeurCase() {
+  return valeurDeLaCase;
+}
+
+export function formaterEuros(montant) {
+  return montant.toFixed(2).replace('.', ',') + ' €';
+}
 
 export function enEuros(cases) {
   if (cases === 0) return 'offert';
-  return (cases * CASE_EN_EUROS).toFixed(2).replace('.', ',') + ' €';
+  return formaterEuros(cases * valeurDeLaCase);
 }
 
 export function libelleCases(cases) {

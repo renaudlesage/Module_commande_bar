@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { supabase, enEuros, libelleCases } from '../lib/supabase';
+import { supabase, enEuros, libelleCases, definirValeurCase, formaterEuros, valeurCase } from '../lib/supabase';
+import { appliquerTheme } from '../lib/evenement';
+import Marque, { BandeauEvenement } from '../composants/Marque';
 
 export default function Commande() {
   const { token } = useParams();
 
   const [table, setTable] = useState(null);
+  const [evenement, setEvenement] = useState(null);
   const [articles, setArticles] = useState([]);
   const [quantites, setQuantites] = useState({});
 
@@ -37,6 +40,16 @@ export default function Commande() {
         }
         console.error('bar_menu:', m);
       } else {
+        // Thème et valeur de la case AVANT l'affichage : pas d'éclair de
+        // couleurs par défaut, et les prix en euros sont justes d'emblée.
+        // Pas de mémorisation : un appareil d'équipe ne doit pas garder le
+        // thème d'une table scannée par curiosité.
+        if (data.evenement) {
+          definirValeurCase(data.evenement.valeur_case);
+          appliquerTheme(data.evenement, { memoriser: false });
+          document.title = data.evenement.nom;
+          setEvenement(data.evenement);
+        }
         setTable(data.table);
         setArticles(data.articles || []);
         setServiceOuvert(data.service_ouvert !== false);
@@ -142,7 +155,7 @@ export default function Commande() {
     return (
       <div className="ecran centre">
         <div className="confirmation">
-          <img className="logo-buco" src="/logo-bucolique.png" alt="Bucolique Ferrières Musique" />
+          <Marque evenement={evenement} />
           <h1>Service fermé</h1>
           <p className="consigne">{messageFerme}</p>
           <button className="btn secondaire" onClick={() => window.location.reload()}>
@@ -157,7 +170,7 @@ export default function Commande() {
     return (
       <div className="ecran centre">
         <div className="confirmation large">
-          <img className="logo-buco" src="/logo-bucolique.png" alt="Bucolique Ferrières Musique" />
+          <Marque evenement={evenement} />
           <h1>Vérifie ta commande</h1>
           <p className="table-rappel">Table {table.numero}</p>
 
@@ -204,7 +217,7 @@ export default function Commande() {
     return (
       <div className="ecran centre">
         <div className="confirmation">
-          <img className="logo-buco" src="/logo-bucolique.png" alt="Bucolique Ferrières Musique" />
+          <Marque evenement={evenement} />
           <h1>Commande envoyée</h1>
           <p className="table-rappel">Table {table.numero}</p>
           <div className="total-confirme">
@@ -226,10 +239,16 @@ export default function Commande() {
   return (
     <div className="ecran">
       <header className="entete">
-        <img className="logo-buco" src="/logo-bucolique.png" alt="Bucolique Ferrières Musique" />
+        {evenement?.affiche_url && (
+          <img className="affiche-evenement" src={evenement.affiche_url} alt="" />
+        )}
+        <Marque evenement={evenement} />
+        <BandeauEvenement evenement={evenement} />
         <h1>Table {table.numero}</h1>
         {table.zone && <p className="zone">{table.zone}</p>}
-        <p className="rappel-tarif">1 case = 1 € · 1 carte = 10 cases</p>
+        <p className="rappel-tarif">
+          1 case = {formaterEuros(valeurCase())} · 1 carte = {evenement?.cases_par_carte ?? 10} cases
+        </p>
       </header>
 
       {parCategorie.map((groupe) => (

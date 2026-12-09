@@ -1,20 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Papa from 'papaparse';
-import { supabase, enEuros, CASE_EN_EUROS } from '../lib/supabase';
+import { supabase, enEuros, formaterEuros, valeurCase } from '../lib/supabase';
+import { useEvenement } from '../lib/evenement';
+import Apparence from './AdminApparence';
+import Equipe from './AdminEquipe';
 
 const ONGLETS = [
   { id: 'carte', titre: 'Carte' },
   { id: 'tables', titre: 'Tables' },
+  { id: 'apparence', titre: 'Apparence' },
+  { id: 'equipe', titre: 'Équipe' },
 ];
 
 export default function Admin() {
-  const [onglet, setOnglet] = useState('carte');
+  const { evenement } = useEvenement();
+  const [params, setParams] = useSearchParams();
+  const demande = params.get('onglet');
+  const onglet = ONGLETS.some((o) => o.id === demande) ? demande : 'carte';
+  const setOnglet = (id) => setParams(id === 'carte' ? {} : { onglet: id }, { replace: true });
 
   return (
     <div className="ecran large">
       <header className="entete-poste">
-        <h1>Administration</h1>
+        <h1>Administration <span className="nom-poste">· {evenement.nom}</span></h1>
         <span className="entete-droite">
           <Link className="lien-discret" to="/admin/recap">Récapitulatif</Link>
           <Link className="lien-discret" to="/">Retour</Link>
@@ -33,7 +42,10 @@ export default function Admin() {
         ))}
       </nav>
 
-      {onglet === 'carte' ? <OngletCarte /> : <OngletTables />}
+      {onglet === 'carte' && <OngletCarte evtId={evenement.id} />}
+      {onglet === 'tables' && <OngletTables evtId={evenement.id} />}
+      {onglet === 'apparence' && <Apparence />}
+      {onglet === 'equipe' && <Equipe />}
     </div>
   );
 }
@@ -42,7 +54,7 @@ export default function Admin() {
 /* Carte : import CSV + édition ligne à ligne                          */
 /* ------------------------------------------------------------------ */
 
-function OngletCarte() {
+function OngletCarte({ evtId }) {
   const [articles, setArticles] = useState([]);
   const [erreur, setErreur] = useState(null);
   const [info, setInfo] = useState(null);
@@ -55,10 +67,11 @@ function OngletCarte() {
     const { data, error } = await supabase
       .from('bar_articles')
       .select('id, nom, prix_cases, disponible, ordre, bar_categories(nom)')
+      .eq('evenement_id', evtId)
       .order('ordre');
     if (error) setErreur(error.message);
     else setArticles(data || []);
-  }, []);
+  }, [evtId]);
 
   useEffect(() => { charger(); }, [charger]);
 
@@ -99,10 +112,10 @@ function OngletCarte() {
             problemes.push(`Ligne ${numero} : prix illisible ("${brut}")`); return;
           }
 
-          const cases = euros / CASE_EN_EUROS;
+          const cases = euros / valeurCase();
           if (euros > 0 && Math.abs(cases - Math.round(cases)) > 1e-9) {
             problemes.push(
-              `Ligne ${numero} : ${euros.toFixed(2)} € ne tombe pas sur un multiple de 1,00 €`
+              `Ligne ${numero} : ${euros.toFixed(2)} € ne tombe pas sur un multiple de ${formaterEuros(valeurCase())}`
             );
             return;
           }
@@ -120,6 +133,7 @@ function OngletCarte() {
     setEnvoi(true);
     setErreur(null);
     const { data, error } = await supabase.rpc('bar_import_carte', {
+      p_evenement: evtId,
       p_lignes: apercu.lignes,
       p_remplacer: remplacer,
     });
@@ -167,8 +181,8 @@ function OngletCarte() {
           Article offert : <code>0</code>, <code>gratuit</code> ou <code>offert</code>.
           Le fichier doit être enregistré en <strong>CSV UTF-8</strong>, sinon les
           accents se cassent.
-          Les prix doivent tomber sur un multiple de 1,00 € — c'est la granularité
-          des cases, on ne peut pas cocher une demi-case.
+          Les prix doivent tomber sur un multiple de {formaterEuros(valeurCase())} — c'est
+          la valeur d'une case, on ne peut pas en cocher une moitié.
         </p>
 
         <a className="lien-discret" href="/modele-carte.csv" download>
@@ -282,7 +296,7 @@ function OngletCarte() {
 /* Tables                                                              */
 /* ------------------------------------------------------------------ */
 
-function OngletTables() {
+function OngletTables({ evtId }) {
   const [tables, setTables] = useState([]);
   const [prefixe, setPrefixe] = useState('T');
   const [de, setDe] = useState(1);
@@ -295,10 +309,11 @@ function OngletTables() {
     const { data, error } = await supabase
       .from('bar_tables')
       .select('id, numero, zone, actif, token')
+      .eq('evenement_id', evtId)
       .order('numero');
     if (error) setErreur(error.message);
     else setTables(data || []);
-  }, []);
+  }, [evtId]);
 
   useEffect(() => { charger(); }, [charger]);
 
@@ -306,6 +321,7 @@ function OngletTables() {
     setErreur(null);
     setInfo(null);
     const { data, error } = await supabase.rpc('bar_creer_tables', {
+      p_evenement: evtId,
       p_prefixe: prefixe,
       p_de: Number(de),
       p_a: Number(a),

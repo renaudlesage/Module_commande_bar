@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase, enEuros, libelleCases } from '../lib/supabase';
+import { useEvenement } from '../lib/evenement';
 
 const COLONNES = [
   { statut: 'recue', titre: 'Reçues', suivant: 'preparation', action: 'Préparer' },
@@ -13,6 +14,8 @@ function minutesEcoulees(iso) {
 }
 
 export default function Bar() {
+  const { evenement } = useEvenement();
+  const evtId = evenement.id;
   const [commandes, setCommandes] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState(null);
@@ -26,22 +29,23 @@ export default function Bar() {
     const { data, error } = await supabase
       .from('bar_commandes')
       .select('id, statut, cases_dues, commentaire, created_at, bar_tables(numero, zone), bar_lignes(libelle, quantite)')
+      .eq('evenement_id', evtId)
       .in('statut', ['recue', 'preparation', 'prete'])
       .order('created_at', { ascending: true });
 
     if (error) setErreur('Lecture impossible : ' + error.message);
     else { setCommandes(data || []); setErreur(null); }
     setChargement(false);
-  }, []);
+  }, [evtId]);
 
   const chargerConfig = useCallback(async () => {
     const { data } = await supabase
-      .from('bar_config')
+      .from('bar_evenements')
       .select('service_ouvert')
-      .eq('id', 1)
+      .eq('id', evtId)
       .single();
     if (data) setServiceOuvert(data.service_ouvert);
-  }, []);
+  }, [evtId]);
 
   useEffect(() => { charger(); chargerConfig(); }, [charger, chargerConfig]);
 
@@ -49,11 +53,15 @@ export default function Bar() {
   // Le volume est faible (une soirée, un bar) et ça évite toute désynchro.
   useEffect(() => {
     const canal = supabase
-      .channel('bar-commandes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bar_commandes' }, charger)
+      .channel('bar-commandes-' + evtId)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'bar_commandes', filter: 'evenement_id=eq.' + evtId },
+        charger
+      )
       .subscribe();
     return () => { supabase.removeChannel(canal); };
-  }, [charger]);
+  }, [charger, evtId]);
 
   // Filet de sécurité si le websocket tombe (wifi capricieux)
   useEffect(() => {
@@ -114,10 +122,10 @@ export default function Bar() {
   async function basculerService() {
     const suivant = !serviceOuvert;
     setServiceOuvert(suivant);
-    const { error } = await supabase
-      .from('bar_config')
-      .update({ service_ouvert: suivant, updated_at: new Date().toISOString() })
-      .eq('id', 1);
+    const { error } = await supabase.rpc('bar_basculer_service', {
+      p_evenement: evtId,
+      p_ouvert: suivant,
+    });
     if (error) { setErreur('Bascule refusée : ' + error.message); chargerConfig(); }
   }
 
@@ -137,7 +145,7 @@ export default function Bar() {
   return (
     <div className="ecran large">
       <header className="entete-poste">
-        <h1>Bar</h1>
+        <h1>Bar <span className="nom-poste">· {evenement.nom}</span></h1>
         <div className="entete-droite">
           <Link className="lien-discret" to="/">Retour</Link>
           <span className="compteur">{commandes.length} en cours</span>

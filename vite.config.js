@@ -11,13 +11,16 @@ export default defineConfig({
       includeAssets: [
         'apple-touch-icon.png',
         'favicon-32.png',
-        'logo-bucolique.png',
+        'logo-bucolique.png', // logo de l'événement historique, référencé en base
         'modele-carte.csv',
       ],
       manifest: {
-        name: 'Commande bar — Bucolique Blind Test',
-        short_name: 'Bar Buco',
-        description: 'Commande de boissons par QR code — Bucolique Ferrières Musique',
+        // Manifeste commun à tous les événements : le nom et l'icône de l'app
+        // installée sont ceux de la plateforme. La couleur de la barre d'état,
+        // elle, suit l'événement (voir appliquerTheme).
+        name: 'Commande bar',
+        short_name: 'Commande bar',
+        description: 'Commande de boissons par QR code pour vos événements',
         lang: 'fr',
         start_url: '/',
         scope: '/',
@@ -26,8 +29,8 @@ export default defineConfig({
         // est fait pour le paysage sur tablette, le formulaire client
         // pour le portrait sur téléphone.
         orientation: 'any',
-        background_color: '#3A2B66',
-        theme_color: '#3A2B66',
+        background_color: '#2B2F4A',
+        theme_color: '#2B2F4A',
         icons: [
           { src: '/icone-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icone-512.png', sizes: '512x512', type: 'image/png' },

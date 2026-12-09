@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { supabase } from '../lib/supabase';
+import { supabase, formaterEuros, valeurCase } from '../lib/supabase';
+import { useEvenement } from '../lib/evenement';
 
 export default function AdminQR() {
+  const { evenement } = useEvenement();
+  const evtId = evenement.id;
   const [tables, setTables] = useState([]);
   const [images, setImages] = useState({});
   const [base, setBase] = useState('');
@@ -20,12 +23,13 @@ export default function AdminQR() {
     const { data, error } = await supabase
       .from('bar_tables')
       .select('id, numero, zone, token, actif')
+      .eq('evenement_id', evtId)
       .eq('actif', true)
       .order('numero');
     if (error) setErreur(error.message);
     else setTables(data || []);
     setChargement(false);
-  }, []);
+  }, [evtId]);
 
   useEffect(() => { charger(); }, [charger]);
 
@@ -105,7 +109,7 @@ export default function AdminQR() {
           {page.map((t) => (
             <div key={t.id} className="fiche-qr">
               <div className="fiche-tete">
-                <span className="fiche-marque">Bucolique · Blind Test</span>
+                <span className="fiche-marque">{evenement.nom}</span>
                 <span className="fiche-numero">{t.numero}</span>
                 {t.zone && <span className="fiche-zone">{t.zone}</span>}
               </div>
@@ -114,7 +118,10 @@ export default function AdminQR() {
                 : <div className="qr-attente" />}
               <p className="fiche-consigne">
                 Scanne pour commander<br />
-                <span>1 case = 1 € · carte de 10 € = 10 cases</span>
+                <span>
+                  1 case = {formaterEuros(valeurCase())} · carte de{' '}
+                  {formaterEuros(valeurCase() * evenement.cases_par_carte)} = {evenement.cases_par_carte} cases
+                </span>
               </p>
             </div>
           ))}

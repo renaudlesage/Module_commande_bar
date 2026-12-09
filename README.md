@@ -1,10 +1,31 @@
-# Commande bar — Bucolique (blindtest)
+# Commande bar
 
 Module de commande de boissons par QR code.
 Le client scanne le QR posé sur sa table, commande, et paie en cases sur une carte à cocher.
 
-**Unité de compte : la case. 1 case = 1,00 € — 1 carte = 10 € = 10 cases.**
-Les prix sont stockés en cases (entiers) ; les euros sont un affichage dérivé.
+**Unité de compte : la case.** Les prix sont stockés en cases (entiers) ; les euros sont un
+affichage dérivé. La valeur d'une case et le nombre de cases par carte se règlent par événement
+(par défaut 1,00 € et 10 cases).
+
+## Plusieurs événements, plusieurs clients
+
+Chaque événement a sa carte, ses tables, ses commandes, son équipe et son identité visuelle.
+Un compte ne voit que les événements dont il fait partie (RLS, vérifiée en base).
+
+- **Créer un compte** : `/inscription` (e-mail + mot de passe, 8 caractères minimum), puis
+  « Créer mon événement » ou « Rejoindre une équipe » (code d'équipe).
+- **Personnaliser** : Administration → Apparence. Logo, affiche, nom, trois couleurs
+  (fond, accent, texte). Le reste de la palette est dérivé et les contrastes sont corrigés
+  automatiquement ; un bouton reprend les couleurs du logo ou de l'affiche.
+- **Équipe** : Administration → Équipe. Le propriétaire donne le code d'équipe à ses collègues.
+- **Limiter les créations d'événements** : par défaut tout le monde peut s'inscrire et créer
+  un événement. Pour fermer :
+  `update bar_plateforme set code_inscription = 'MON-CODE';` (à communiquer à vos clients).
+  Pour rouvrir : `... = null`.
+
+À configurer dans Supabase : Authentication → URL Configuration, ajouter l'URL de l'app
+(site URL + redirect `/bienvenue` et `/nouveau-mot-de-passe`). Choisir si la confirmation
+par e-mail est exigée (le flux gère les deux cas).
 
 ## Stack
 
@@ -28,6 +49,9 @@ Coller dans le SQL Editor Supabase, dans cet ordre :
 1. `sql/schema-commande-bar.sql` — tables, RLS, RPC publiques
 2. `sql/002-import-et-tables.sql` — contraintes d'unicité, import de carte, création de tables
 3. `sql/003-service-et-annulation.sql` — interrupteur de service, annulation
+4. `sql/004` à `006` — déjà appliquées en production (historique)
+5. `sql/007-multi-evenements.sql` — événements, équipes, identité visuelle, stockage des visuels.
+   **Sauvegarder avant.** Les données existantes sont rattachées à un événement « Bucolique Blind Test ».
 Vérification :
 
 ```sql
@@ -35,7 +59,7 @@ select routine_name from information_schema.routines
 where routine_schema='public' and routine_name like 'bar_%';
 ```
 
-Doit renvoyer `bar_menu`, `bar_passer_commande`, `bar_suivi`.
+Doit notamment renvoyer `bar_menu`, `bar_passer_commande`, `bar_suivi`.
 
 ## Sécurité
 
@@ -61,9 +85,12 @@ Garde-fou anti-spam : 3 commandes maximum par table et par minute.
 | Route | Usage |
 |---|---|
 | `/c/:token` | formulaire client (public, pas de login) |
+| `/` | accueil : présentation (déconnecté) ou menu de l'équipe |
+| `/connexion`, `/inscription`, `/mot-de-passe-oublie` | comptes |
+| `/bienvenue` | créer ou rejoindre un événement |
 | `/bar` | écran bar, commandes en temps réel |
 | `/service` | file des commandes prêtes, cases dues |
-| `/admin` | import de la carte, prix, disponibilité, tables |
+| `/admin` | carte, tables, apparence, équipe |
 | `/admin/qr` | planche de QR codes à imprimer |
 
 ## Données
