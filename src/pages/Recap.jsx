@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { supabase, enEuros, valeurCase } from '../lib/supabase';
+import { supabase, detailEuros, nombreAffiche, nombreExport, modeEuros, unitePluriel, unitesParCarte, valeurCase } from '../lib/supabase';
 import { useEvenement } from '../lib/evenement';
 
 
@@ -21,8 +21,10 @@ function bornes(jour) {
 export default function Recap() {
   const { evenement } = useEvenement();
   const evtId = evenement.id;
-  const CASES_PAR_CARTE = evenement.cases_par_carte;
-  const montantCarte = (CASES_PAR_CARTE * valeurCase()).toFixed(2).replace(/\.00$/, '');
+  const parCarte = modeEuros() ? null : unitesParCarte();
+  // Intitulé de colonne selon le format : « Montant » ou « Jetons », « Cases »…
+  const colonne = modeEuros() ? 'Montant' : unitePluriel().charAt(0).toUpperCase() + unitePluriel().slice(1);
+  const avecEquivalent = !modeEuros() && evenement.afficher_euros !== false;
   const [jour, setJour] = useState(aujourdhui());
   const [commandes, setCommandes] = useState([]);
   const [chargement, setChargement] = useState(true);
@@ -108,27 +110,27 @@ export default function Recap() {
     l.push(['Récapitulatif', jour]);
     l.push([]);
     l.push(['Commandes servies', servies.length]);
-    l.push(['Cases consommées', casesConsommees]);
-    l.push(['Équivalent euros', (casesConsommees * valeurCase()).toFixed(2)]);
-    l.push([`Équivalent cartes de ${montantCarte} €`, (casesConsommees / CASES_PAR_CARTE).toFixed(1)]);
+    l.push([modeEuros() ? 'Total consommé (€)' : `Total consommé (${unitePluriel()})`, nombreExport(casesConsommees)]);
+    if (avecEquivalent) l.push(['Équivalent euros', (casesConsommees * valeurCase()).toFixed(2)]);
+    if (parCarte) l.push([`Équivalent cartes de ${parCarte} ${unitePluriel()}`, (casesConsommees / parCarte).toFixed(1)]);
     l.push(['Commandes annulées', annulees.length]);
     l.push(['Commandes non terminées', enCours.length]);
     l.push([]);
-    l.push(['Article', 'Quantité', 'Cases']);
-    parArticle.forEach((a) => l.push([a.libelle, a.quantite, a.cases]));
+    l.push(['Article', 'Quantité', colonne]);
+    parArticle.forEach((a) => l.push([a.libelle, a.quantite, nombreExport(a.cases)]));
     l.push([]);
-    l.push(['Serveur', 'Commandes', 'Cases encaissées']);
-    parServeur.forEach((s) => l.push([s.nom, s.commandes, s.cases]));
+    l.push(['Serveur', 'Commandes', colonne + ' encaissé(e)s']);
+    parServeur.forEach((s) => l.push([s.nom, s.commandes, nombreExport(s.cases)]));
     l.push([]);
-    l.push(['Table', 'Commandes', 'Cases']);
-    parTable.forEach((t) => l.push([t.nom, t.commandes, t.cases]));
+    l.push(['Table', 'Commandes', colonne]);
+    parTable.forEach((t) => l.push([t.nom, t.commandes, nombreExport(t.cases)]));
     l.push([]);
-    l.push(['Annulations — heure', 'Table', 'Cases', 'Motif']);
+    l.push(['Annulations — heure', 'Table', colonne, 'Motif']);
     annulees.forEach((c) =>
       l.push([
         new Date(c.created_at).toLocaleTimeString('fr-BE'),
         c.bar_tables?.numero || '',
-        c.cases_dues,
+        nombreExport(c.cases_dues),
         c.motif_annulation || '',
       ])
     );
@@ -187,14 +189,18 @@ export default function Recap() {
               <span className="etiquette">commandes servies</span>
             </div>
             <div className="chiffre fort">
-              <span className="valeur">{casesConsommees}</span>
-              <span className="etiquette">cases consommées</span>
-              <span className="detail">{enEuros(casesConsommees)}</span>
+              <span className="valeur">{nombreAffiche(casesConsommees)}</span>
+              <span className="etiquette">
+                consommation servie{modeEuros() ? '' : ` (${unitePluriel()})`}
+              </span>
+              {detailEuros(casesConsommees) && <span className="detail">{detailEuros(casesConsommees)}</span>}
             </div>
-            <div className="chiffre">
-              <span className="valeur">{(casesConsommees / CASES_PAR_CARTE).toFixed(1)}</span>
-              <span className="etiquette">cartes de {montantCarte} € équivalentes</span>
-            </div>
+            {parCarte && (
+              <div className="chiffre">
+                <span className="valeur">{(casesConsommees / parCarte).toFixed(1)}</span>
+                <span className="etiquette">cartes de {parCarte} {unitePluriel()} équivalentes</span>
+              </div>
+            )}
             <div className="chiffre">
               <span className="valeur">{annulees.length}</span>
               <span className="etiquette">annulées</span>
@@ -210,25 +216,25 @@ export default function Recap() {
           <section className="bloc">
             <h2>Réconciliation</h2>
             <p className="aide">
-              Compare <strong>{casesConsommees} cases consommées</strong> au nombre
-              de cases vendues à la caisse. Un écart signale une fuite : cartes
-              non enregistrées, cases oubliées, ou consommations offertes non tracées.
-              L'app mesure la consommation, pas l'encaissement — le contrôle croisé
-              reste indispensable.
+              Compare <strong>{nombreAffiche(casesConsommees)}{modeEuros() ? '' : ' ' + unitePluriel()} consommé(e)s</strong>{' '}
+              {modeEuros() ? "à l'encaissement réel (caisse, terminal de paiement)" : 'à ce qui a été vendu à la caisse'}.
+              Un écart signale une fuite : consommations non enregistrées, oublis,
+              ou consommations offertes non tracées. L'app mesure la consommation,
+              pas l'encaissement — le contrôle croisé reste indispensable.
             </p>
           </section>
 
           <section className="bloc">
             <h2>Par article <span className="badge">{parArticle.length}</span></h2>
             <table className="tableau">
-              <thead><tr><th>Article</th><th>Quantité</th><th>Cases</th><th>Équivalent</th></tr></thead>
+              <thead><tr><th>Article</th><th>Quantité</th><th>{colonne}</th>{avecEquivalent && <th>Équivalent</th>}</tr></thead>
               <tbody>
                 {parArticle.map((a) => (
                   <tr key={a.libelle}>
                     <td>{a.libelle}</td>
                     <td>{a.quantite}</td>
-                    <td>{a.cases}</td>
-                    <td>{enEuros(a.cases)}</td>
+                    <td>{nombreAffiche(a.cases)}</td>
+                    {avecEquivalent && <td>{detailEuros(a.cases)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -238,13 +244,13 @@ export default function Recap() {
           <section className="bloc">
             <h2>Par serveur <span className="badge">{parServeur.length}</span></h2>
             <table className="tableau">
-              <thead><tr><th>Serveur</th><th>Commandes</th><th>Cases encaissées</th></tr></thead>
+              <thead><tr><th>Serveur</th><th>Commandes</th><th>{colonne} encaissé(e)s</th></tr></thead>
               <tbody>
                 {parServeur.map((s) => (
                   <tr key={s.nom}>
                     <td>{s.nom}</td>
                     <td>{s.commandes}</td>
-                    <td>{s.cases}</td>
+                    <td>{nombreAffiche(s.cases)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -254,13 +260,13 @@ export default function Recap() {
           <section className="bloc">
             <h2>Par table <span className="badge">{parTable.length}</span></h2>
             <table className="tableau">
-              <thead><tr><th>Table</th><th>Commandes</th><th>Cases</th></tr></thead>
+              <thead><tr><th>Table</th><th>Commandes</th><th>{colonne}</th></tr></thead>
               <tbody>
                 {parTable.map((t) => (
                   <tr key={t.nom}>
                     <td>{t.nom}</td>
                     <td>{t.commandes}</td>
-                    <td>{t.cases}</td>
+                    <td>{nombreAffiche(t.cases)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -271,13 +277,13 @@ export default function Recap() {
             <section className="bloc">
               <h2>Annulations <span className="badge">{annulees.length}</span></h2>
               <table className="tableau">
-                <thead><tr><th>Heure</th><th>Table</th><th>Cases</th><th>Motif</th></tr></thead>
+                <thead><tr><th>Heure</th><th>Table</th><th>{colonne}</th><th>Motif</th></tr></thead>
                 <tbody>
                   {annulees.map((c) => (
                     <tr key={c.id}>
                       <td>{new Date(c.created_at).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}</td>
                       <td>{c.bar_tables?.numero}</td>
-                      <td>{c.cases_dues}</td>
+                      <td>{nombreAffiche(c.cases_dues)}</td>
                       <td>{c.motif_annulation || '—'}</td>
                     </tr>
                   ))}
@@ -295,14 +301,14 @@ export default function Recap() {
                 oubliées — et dans les deux cas le total ci-dessus est sous-estimé.
               </p>
               <table className="tableau">
-                <thead><tr><th>Heure</th><th>Table</th><th>Statut</th><th>Cases</th></tr></thead>
+                <thead><tr><th>Heure</th><th>Table</th><th>Statut</th><th>{colonne}</th></tr></thead>
                 <tbody>
                   {enCours.map((c) => (
                     <tr key={c.id}>
                       <td>{new Date(c.created_at).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}</td>
                       <td>{c.bar_tables?.numero}</td>
                       <td>{c.statut}</td>
-                      <td>{c.cases_dues}</td>
+                      <td>{nombreAffiche(c.cases_dues)}</td>
                     </tr>
                   ))}
                 </tbody>

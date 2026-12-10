@@ -3,9 +3,13 @@
 Module de commande de boissons par QR code.
 Le client scanne le QR posé sur sa table, commande, et paie en cases sur une carte à cocher.
 
-**Unité de compte : la case.** Les prix sont stockés en cases (entiers) ; les euros sont un
-affichage dérivé. La valeur d'une case et le nombre de cases par carte se règlent par événement
-(par défaut 1,00 € et 10 cases).
+**Format de paiement par événement** (Administration → Apparence → Paiement) :
+- *Unités* : cases, jetons, tickets… (nom, valeur en euros et équivalent affiché au choix).
+- *Euros directement* : espèces, carte, QR de paiement à la livraison.
+
+Les prix sont stockés en entiers (unités, ou centimes en mode euros). Le format est verrouillé
+dès qu'une commande existe ; avant, un changement peut convertir la carte en gardant les mêmes
+montants en euros. Les textes (message client, écran service) sont personnalisables.
 
 ## Plusieurs événements, plusieurs clients
 
@@ -53,6 +57,7 @@ Coller dans le SQL Editor Supabase, dans cet ordre :
 5. `sql/007-multi-evenements.sql` — événements, équipes, identité visuelle, stockage des visuels.
    **Sauvegarder avant.** Les données existantes sont rattachées à un événement « Bucolique Blind Test ».
 Vérification :
+6. `sql/008-format-de-paiement.sql` — format de paiement (unités ou euros), libellés
 
 ```sql
 select routine_name from information_schema.routines

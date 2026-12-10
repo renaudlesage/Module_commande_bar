@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { supabase, enEuros, libelleCases } from '../lib/supabase';
+import { supabase, detailEuros, libelleCases } from '../lib/supabase';
 import { useEvenement } from '../lib/evenement';
 
 const COLONNES = [
@@ -234,7 +234,7 @@ export default function Bar() {
                     ) : (
                       <div className="ticket-pied">
                         <span className="cases-dues">
-                          {libelleCases(c.cases_dues)} · {enEuros(c.cases_dues)}
+                          {[libelleCases(c.cases_dues), detailEuros(c.cases_dues)].filter(Boolean).join(' · ')}
                         </span>
                         <div className="actions-ticket">
                           <button

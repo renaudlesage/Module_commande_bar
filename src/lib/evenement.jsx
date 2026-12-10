@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { supabase, definirValeurCase } from './supabase';
+import { supabase, definirFormat } from './supabase';
 import { useSession } from './auth';
 import { deriverTheme } from './couleurs';
 
@@ -114,9 +114,9 @@ export function FournisseurEvenement({ children }) {
 
   const evenement = actif?.evenement ?? null;
 
-  // La valeur de la case doit être connue avant le rendu des prix : on la
+  // Le format de paiement doit être connu avant le rendu des prix : on le
   // fixe pendant le rendu, ce qui est sans effet de bord visible (idempotent).
-  if (evenement) definirValeurCase(evenement.valeur_case);
+  if (evenement) definirFormat(evenement);
 
   useEffect(() => {
     if (evenement) appliquerTheme(evenement);

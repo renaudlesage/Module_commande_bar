@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Papa from 'papaparse';
-import { supabase, enEuros, formaterEuros, valeurCase } from '../lib/supabase';
+import { supabase, detailEuros, formaterEuros, valeurCase, modeEuros, nombreAffiche, unitePluriel, uniteSingulier } from '../lib/supabase';
 import { useEvenement } from '../lib/evenement';
 import Apparence from './AdminApparence';
 import Equipe from './AdminEquipe';
@@ -12,6 +12,32 @@ const ONGLETS = [
   { id: 'apparence', titre: 'Apparence' },
   { id: 'equipe', titre: 'Équipe' },
 ];
+
+// Prix d'un article : en euros si le format est « euros », en unités sinon.
+// Validé à la sortie du champ pour ne pas réécrire la saisie à chaque frappe.
+function ChampPrix({ article, onChange }) {
+  const euros = modeEuros();
+  const affiche = euros ? (article.prix_cases * valeurCase()).toFixed(2) : String(article.prix_cases);
+
+  function valider(e) {
+    const brut = parseFloat(e.target.value.replace(',', '.'));
+    if (!isFinite(brut) || brut < 0) { e.target.value = affiche; return; }
+    const unites = euros ? Math.round(brut / valeurCase()) : Math.round(brut);
+    if (unites !== article.prix_cases) onChange(article, unites);
+    else e.target.value = affiche;
+  }
+
+  return (
+    <input
+      key={article.id + ':' + affiche}
+      className="champ-mini"
+      inputMode="decimal"
+      defaultValue={affiche}
+      onBlur={valider}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+    />
+  );
+}
 
 export default function Admin() {
   const { evenement } = useEvenement();
@@ -59,6 +85,8 @@ function OngletCarte({ evtId }) {
   const [erreur, setErreur] = useState(null);
   const [info, setInfo] = useState(null);
   const [apercu, setApercu] = useState(null);
+  const colonne = modeEuros() ? 'Prix' : unitePluriel().charAt(0).toUpperCase() + unitePluriel().slice(1);
+  const avecEquivalent = !modeEuros();
   const [remplacer, setRemplacer] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const fichierRef = useRef(null);
@@ -161,8 +189,8 @@ function OngletCarte({ evtId }) {
   }
 
   async function changerPrix(a, valeur) {
-    const n = parseInt(valeur, 10);
-    if (!isFinite(n) || n < 0) return;
+    const n = Number(valeur);
+    if (!Number.isInteger(n) || n < 0) return;
     setArticles((l) => l.map((x) => (x.id === a.id ? { ...x, prix_cases: n } : x)));
     const { error } = await supabase
       .from('bar_articles')
@@ -181,8 +209,9 @@ function OngletCarte({ evtId }) {
           Article offert : <code>0</code>, <code>gratuit</code> ou <code>offert</code>.
           Le fichier doit être enregistré en <strong>CSV UTF-8</strong>, sinon les
           accents se cassent.
-          Les prix doivent tomber sur un multiple de {formaterEuros(valeurCase())} — c'est
-          la valeur d'une case, on ne peut pas en cocher une moitié.
+          {modeEuros()
+            ? 'Prix en euros, au centime près.'
+            : `Les prix doivent tomber sur un multiple de ${formaterEuros(valeurCase())} — c'est la valeur d'une unité (${uniteSingulier()}), on ne peut pas en régler une moitié.`}
         </p>
 
         <a className="lien-discret" href="/modele-carte.csv" download>
@@ -210,15 +239,15 @@ function OngletCarte({ evtId }) {
             <p className="aide">{apercu.lignes.length} article(s) prêt(s) à importer :</p>
             <table className="tableau">
               <thead>
-                <tr><th>Catégorie</th><th>Article</th><th>Cases</th><th>Prix</th></tr>
+                <tr><th>Catégorie</th><th>Article</th><th>{colonne}</th>{avecEquivalent && <th>Équivalent</th>}</tr>
               </thead>
               <tbody>
                 {apercu.lignes.slice(0, 15).map((l, i) => (
                   <tr key={i}>
                     <td>{l.categorie}</td>
                     <td>{l.nom}</td>
-                    <td>{l.prix_cases}</td>
-                    <td>{enEuros(l.prix_cases)}</td>
+                    <td>{nombreAffiche(l.prix_cases)}</td>
+                    {avecEquivalent && <td>{detailEuros(l.prix_cases) || 'offert'}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -261,23 +290,15 @@ function OngletCarte({ evtId }) {
         {articles.length === 0 && <p className="vide">Aucun article.</p>}
         <table className="tableau">
           <thead>
-            <tr><th>Catégorie</th><th>Article</th><th>Cases</th><th>Prix</th><th>Dispo</th></tr>
+            <tr><th>Catégorie</th><th>Article</th><th>{colonne}</th>{avecEquivalent && <th>Équivalent</th>}<th>Dispo</th></tr>
           </thead>
           <tbody>
             {articles.map((a) => (
               <tr key={a.id} className={a.disponible ? '' : 'indispo'}>
                 <td>{a.bar_categories?.nom}</td>
                 <td>{a.nom}</td>
-                <td>
-                  <input
-                    className="champ-mini"
-                    type="number"
-                    min="0"
-                    value={a.prix_cases}
-                    onChange={(e) => changerPrix(a, e.target.value)}
-                  />
-                </td>
-                <td>{enEuros(a.prix_cases)}</td>
+                <td><ChampPrix article={a} onChange={changerPrix} /></td>
+                {avecEquivalent && <td>{detailEuros(a.prix_cases) || 'offert'}</td>}
                 <td>
                   <button className="bascule" onClick={() => basculerDispo(a)}>
                     {a.disponible ? 'Oui' : 'Non'}

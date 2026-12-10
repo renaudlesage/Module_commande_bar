@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { supabase, formaterEuros, valeurCase } from '../lib/supabase';
+import { supabase, rappelTarif } from '../lib/supabase';
 import { useEvenement } from '../lib/evenement';
 
 export default function AdminQR() {
@@ -118,10 +118,7 @@ export default function AdminQR() {
                 : <div className="qr-attente" />}
               <p className="fiche-consigne">
                 Scanne pour commander<br />
-                <span>
-                  1 case = {formaterEuros(valeurCase())} · carte de{' '}
-                  {formaterEuros(valeurCase() * evenement.cases_par_carte)} = {evenement.cases_par_carte} cases
-                </span>
+                {rappelTarif() && <span>{rappelTarif()}</span>}
               </p>
             </div>
           ))}

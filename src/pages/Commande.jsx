@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { supabase, enEuros, libelleCases, definirValeurCase, formaterEuros, valeurCase } from '../lib/supabase';
+import { supabase, libelleCases, detailEuros, nombreAffiche, consigneApresCommande, rappelTarif, definirFormat } from '../lib/supabase';
 import { appliquerTheme } from '../lib/evenement';
 import Marque, { BandeauEvenement } from '../composants/Marque';
 
@@ -45,7 +45,7 @@ export default function Commande() {
         // Pas de mémorisation : un appareil d'équipe ne doit pas garder le
         // thème d'une table scannée par curiosité.
         if (data.evenement) {
-          definirValeurCase(data.evenement.valeur_case);
+          definirFormat(data.evenement);
           appliquerTheme(data.evenement, { memoriser: false });
           document.title = data.evenement.nom;
           setEvenement(data.evenement);
@@ -180,7 +180,7 @@ export default function Commande() {
                 <span className="recap-qte">{a.quantite}×</span>
                 <span className="recap-nom">{a.nom}</span>
                 <span className="recap-cases">
-                  {a.prix_cases === 0 ? 'offert' : a.quantite * a.prix_cases}
+                  {a.prix_cases === 0 ? 'offert' : nombreAffiche(a.quantite * a.prix_cases)}
                 </span>
               </li>
             ))}
@@ -192,7 +192,7 @@ export default function Commande() {
 
           <div className="total-confirme">
             <span className="cases">{libelleCases(totalCases)}</span>
-            <span className="euros">{enEuros(totalCases)}</span>
+            {detailEuros(totalCases) && <span className="euros">{detailEuros(totalCases)}</span>}
           </div>
 
           {erreur && <p className="erreur">{erreur}</p>}
@@ -222,12 +222,11 @@ export default function Commande() {
           <p className="table-rappel">Table {table.numero}</p>
           <div className="total-confirme">
             <span className="cases">{libelleCases(confirmation.cases_dues)}</span>
-            <span className="euros">{enEuros(confirmation.cases_dues)}</span>
+            {detailEuros(confirmation.cases_dues) && (
+              <span className="euros">{detailEuros(confirmation.cases_dues)}</span>
+            )}
           </div>
-          <p className="consigne">
-            Prépare ta carte : le serveur cochera{' '}
-            <strong>{confirmation.cases_dues}</strong> cases à la livraison.
-          </p>
+          <p className="consigne">{consigneApresCommande(confirmation.cases_dues)}</p>
           <button className="btn secondaire" onClick={nouvelleCommande}>
             Commander autre chose
           </button>
@@ -246,9 +245,7 @@ export default function Commande() {
         <BandeauEvenement evenement={evenement} />
         <h1>Table {table.numero}</h1>
         {table.zone && <p className="zone">{table.zone}</p>}
-        <p className="rappel-tarif">
-          1 case = {formaterEuros(valeurCase())} · 1 carte = {evenement?.cases_par_carte ?? 10} cases
-        </p>
+        {rappelTarif() && <p className="rappel-tarif">{rappelTarif()}</p>}
       </header>
 
       {parCategorie.map((groupe) => (
@@ -263,7 +260,7 @@ export default function Commande() {
                   <span className={'article-prix' + (a.prix_cases === 0 ? ' offert' : '')}>
                     {a.prix_cases === 0
                       ? 'Offert'
-                      : `${libelleCases(a.prix_cases)} · ${enEuros(a.prix_cases)}`}
+                      : [libelleCases(a.prix_cases), detailEuros(a.prix_cases)].filter(Boolean).join(' · ')}
                   </span>
                 </div>
                 <div className="stepper">
@@ -301,7 +298,7 @@ export default function Commande() {
       <div className="barre-total">
         <div className="total-detail">
           <span className="cases">{libelleCases(totalCases)}</span>
-          <span className="euros">{enEuros(totalCases)}</span>
+          {detailEuros(totalCases) && <span className="euros">{detailEuros(totalCases)}</span>}
         </div>
         <button
           className="btn"

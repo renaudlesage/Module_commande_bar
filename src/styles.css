@@ -860,3 +860,5 @@ body {
   padding: 8px 14px;
   user-select: all;
 }
+
+.presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }

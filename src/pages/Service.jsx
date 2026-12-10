@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { supabase, enEuros, libelleCases } from '../lib/supabase';
+import { supabase, detailEuros, libelleCases, modeEuros, unitePluriel } from '../lib/supabase';
 import { useEvenement } from '../lib/evenement';
 
 // Le prénom du serveur est conservé sur l'appareil : sur une soirée, il est
@@ -331,13 +331,15 @@ export default function Service() {
 
           <div className="encaissement">
             <div className="a-cocher">
-              <span className="nombre">{c.cases_dues}</span>
-              <span className="unite">cases à cocher</span>
-              <span className="euros">{enEuros(c.cases_dues)}</span>
+              <span className="nombre">{modeEuros() ? libelleCases(c.cases_dues) : c.cases_dues}</span>
+              <span className="unite">
+                {modeEuros() ? '' : unitePluriel() + ' '}{evenement.libelle_a_percevoir || 'à encaisser'}
+              </span>
+              {detailEuros(c.cases_dues) && <span className="euros">{detailEuros(c.cases_dues)}</span>}
             </div>
             {c.pris_par ? (
               <button className="btn" onClick={() => marquerServie(c.id)}>
-                Servie et cochée
+                {evenement.libelle_valider || 'Servie et encaissée'}
               </button>
             ) : (
               <button className="btn" onClick={() => prendre(c.id)}>
