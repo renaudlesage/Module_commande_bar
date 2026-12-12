@@ -38,6 +38,8 @@ export default function Inscription() {
       setErreur(
         /already|registered/i.test(error.message)
           ? 'Un compte existe déjà avec cette adresse. Connecte-toi plutôt.'
+          : error.code === 'signup_disabled' || /signups? not allowed/i.test(error.message)
+            ? "Les inscriptions sont fermées pour le moment. Contacte l'organisateur de la plateforme."
           : /password/i.test(error.message)
             ? 'Mot de passe refusé : ' + error.message
             : "Création impossible pour l'instant. Réessaie dans un instant."
