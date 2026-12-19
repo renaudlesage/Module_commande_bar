@@ -4,6 +4,7 @@ import App from './App';
 import { erreurConfig } from './lib/supabase';
 import { restaurerTheme } from './lib/evenement';
 import './styles.css';
+import MiseAJour from './MiseAJour.jsx';
 
 function EcranConfig({ message }) {
   return (
@@ -29,6 +30,7 @@ restaurerTheme();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
+    <MiseAJour />
     {erreurConfig ? <EcranConfig message={erreurConfig} /> : <App />}
   </React.StrictMode>
 );
