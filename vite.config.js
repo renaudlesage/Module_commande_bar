@@ -1,11 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { versionApp } from './versionApp.js';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   server: { host: true },
   plugins: [
-    react(),
+    react(), versionApp(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
